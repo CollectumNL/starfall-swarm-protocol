@@ -1,5 +1,7 @@
 # Starfall: Swarm Protocol
 
+[![🎮 PLAY NOW](.github/play-now.svg)](https://starfall-swarm-protocol.tenderopera16384.chatgpt.site/)
+
 Original arcade space shooter. Current prototype: v0.3.
 
 ## Run locally
