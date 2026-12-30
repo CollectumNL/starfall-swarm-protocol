@@ -1,6 +1,6 @@
 # U.P.S. — Unpaid Planet Saver (ex-Starfall: Swarm Protocol)
 
-[![🎮 PLAY NOW](.github/play-now.svg)](https://starfall-swarm-protocol.tenderopera16384.chatgpt.site/)
+[![🎮 PLAY NOW](.github/play-now.svg)](https://collectumnl.github.io/starfall-swarm-protocol/)
 
 Original arcade space shooter — now a roguelike run. You play the galaxy's last courier in a slightly broken delivery spaceship. Current prototype: v0.6.
 
