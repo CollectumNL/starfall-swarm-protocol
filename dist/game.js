@@ -81,7 +81,7 @@ function showMenu(){
  $('#overlay').classList.remove('hidden');
  $('#eyebrow').textContent='Een eigenwijze roguelike ruimteshooter';
  $('#heading').innerHTML='U.P.S.<em>UNPAID PLANET SAVER</em>';
- $('#desc').textContent='De laatste koerier van de melkweg bezorgt nog één pakketje — dwars door de Kristalkliek. Vlieg 10 dieptes diep, kies na elke golf een zegen en versla de Overwachter. Wie crasht, begint opnieuw.';
+ $('#desc').textContent='Johan wilde alleen even zijn cadeau uit de bus halen. Nu vliegt hij met Mach 9 door de ruimte in een experimentele pakketbus. Geen training. Geen vluchtplan. Geen overwerkvergoeding.';
  $('#start').textContent='Nieuw spel';
  $('#cont').hidden=!hasMission;$('#intro').hidden=false;$('#settings').hidden=false;
  $('#settings-row').hidden=true;syncSetLabels();
