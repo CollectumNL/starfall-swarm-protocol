@@ -136,7 +136,9 @@ function hitPlayer(){if(invul>0)return;if(shield>0){shield--;invul=1.2;shake=6;b
 function update(dt){clock+=dt;for(let s of stars){s.y+=s.s*dt;if(s.y>H){s.y=0;s.x=rand(0,W)}}
  for(let a of particles){a.x+=a.vx*dt;a.y+=a.vy*dt;a.life-=dt}particles=particles.filter(a=>a.life>0);
  if(state!=='play')return;elapsed+=dt;transition=Math.max(0,transition-dt);invul=Math.max(0,invul-dt);fireTimer-=dt;shake=Math.max(0,shake-dt*30);
- let spd=moveSpeed(),dx=(keys.has('ArrowRight')||keys.has('KeyD')?1:0)-(keys.has('ArrowLeft')||keys.has('KeyA')?1:0),dy=(keys.has('ArrowDown')||keys.has('KeyS')?1:0)-(keys.has('ArrowUp')||keys.has('KeyW')?1:0);if(dx||dy){let mag=Math.hypot(dx,dy);p.x+=dx/mag*spd*dt;p.y+=dy/mag*spd*dt}else if(pointer){p.x+=(pointer.x-p.x)*Math.min(1,dt*13);p.y+=(pointer.y-p.y)*Math.min(1,dt*13)}p.x=clamp(p.x,28,W-28);p.y=clamp(p.y,390,H-32);if((pressed||keys.has('Space'))&&fireTimer<=0)playerFire();
+ let spd=moveSpeed(),dx=(keys.has('ArrowRight')||keys.has('KeyD')?1:0)-(keys.has('ArrowLeft')||keys.has('KeyA')?1:0),dy=(keys.has('ArrowDown')||keys.has('KeyS')?1:0)-(keys.has('ArrowUp')||keys.has('KeyW')?1:0),ox=p.x,oy=p.y;if(dx||dy){let mag=Math.hypot(dx,dy);p.x+=dx/mag*spd*dt;p.y+=dy/mag*spd*dt}else if(pointer){p.x+=(pointer.x-p.x)*Math.min(1,dt*13);p.y+=(pointer.y-p.y)*Math.min(1,dt*13)}p.x=clamp(p.x,28,W-28);p.y=clamp(p.y,390,H-32);
+ let pvx=(p.x-ox)/dt,pvy=(p.y-oy)/dt,ps=Math.hypot(pvx,pvy);if(ps>60&&Math.random()<.55){let yel=Math.random()<.22;particles.push({x:p.x+rand(-18,18),y:p.y+rand(-70,45),vx:-pvx*1.05+rand(-25,25),vy:-pvy*1.05+rand(-25,25),life:yel?rand(.45,.9):rand(.15,.35),max:yel?.9:.35,color:yel?'#ffe84d':'#8fb4d8',size:1,streak:1,glow:yel?1:0})}
+ if((pressed||keys.has('Space'))&&fireTimer<=0)playerFire();
  for(let o of orbs){o.a+=2.2*dt;o.x=p.x+Math.cos(o.a)*52;o.y=p.y+Math.sin(o.a)*38;o.fire-=dt;if(o.fire<=0){o.fire=1.1;shots.push({x:o.x,y:o.y,vx:0,vy:-560,dmg:1,pierce:0})}}
  for(let e of enemies){let targetX=e.bx+Math.sin(elapsed*.95+e.phase*.3)*(e.type==='boss'?190:55),targetY=e.by+Math.sin(elapsed*1.6+e.phase)*10;if(e.type!=='boss'&&elapsed>5){if(e.dive<=0&&Math.random()<dt*.017*(1+wave*.18))e.dive=2.2;if(e.dive>0){e.dive-=dt;targetY+=Math.sin(Math.PI*e.dive/2.2)*280;targetX+=Math.sin(Math.PI*e.dive/2.2)*110}}e.x+=(targetX-e.x)*Math.min(1,dt*2.7);e.y+=(targetY-e.y)*Math.min(1,dt*2.1);e.shoot-=dt;if(e.shoot<=0&&e.y>80){enemyFire(e);e.shoot=e.type==='boss'?(e.elite?rand(.55,.9):rand(.8,1.3)):rand(3.0,6.8)/Math.min(2,1+wave*.12)}if(hyp(e,p)<e.r+16)hitPlayer()}
  for(let b of shots){b.x+=b.vx*dt;b.y+=b.vy*dt;for(let e of enemies){if(!b.dead&&e.hp>0&&hyp(b,e)<e.r+4){e.hp-=b.dmg||1;if(b.pierce>0)b.pierce--;else b.dead=true;burst(b.x,b.y,'#e6dcff',4);if(e.hp<=0){score+=e.type==='boss'?2500:e.type==='guard'?180:100;burst(e.x,e.y,e.type==='guard'?'#ffb84d':'#ff9adf',e.type==='boss'?70:24);beep(e.type==='boss'?65:180,.13,'triangle',.04);if(e.type==='boss'){drops.push({x:e.x-24,y:e.y,kind:'repair'});drops.push({x:e.x+24,y:e.y,kind:'scrap'})}else if(Math.random()<.16)drops.push({x:e.x,y:e.y,kind:Math.random()<.4&&hull<maxHull()?'repair':'scrap'});hud()}}}}
@@ -147,10 +149,11 @@ function update(dt){clock+=dt;for(let s of stars){s.y+=s.s*dt;if(s.y>H){s.y=0;s.
 }
 function poly(points,fill,stroke,width=1){ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke()}}
 function ship(x,y,scale=1){ctx.save();ctx.translate(x,y);ctx.scale(scale*1.8,scale*1.8);ctx.translate(-18,-40);
- let g=ctx.createLinearGradient(0,76,0,96);g.addColorStop(0,'#ffe9f7');g.addColorStop(.4,'#ff6ec7');g.addColorStop(1,'#ff6ec700');ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(24,76);ctx.lineTo(27,86+Math.sin(clock*18)*5);ctx.lineTo(30,76);ctx.fill();
+ let g=ctx.createLinearGradient(0,80,0,106);g.addColorStop(0,'#ffe9f7');g.addColorStop(.35,'#ff6ec7');g.addColorStop(1,'#ff6ec700');ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(15,80);ctx.quadraticCurveTo(18,98+Math.sin(clock*18)*6,21,80);ctx.fill();
+ poly([[14,72],[22,72],[21,80],[15,80]],'#2a1c12','#14100b',.8);ctx.fillStyle='#ff9a4d';ctx.fillRect(15.5,79,5,1.5);
  ctx.fillStyle='#1a120b';ctx.fillRect(1,14,4,4);ctx.fillRect(31,14,4,4);
  poly([[6,11],[9,4],[27,4],[30,11],[30,72],[6,72]],'#4a2c15','#14100b',1);
- ctx.fillStyle='#ffd75e';ctx.fillRect(8,5,4,3);ctx.fillStyle='#4a3a2a';ctx.fillRect(24,5,4,3);
+ ctx.fillStyle='#ffd75e';ctx.fillRect(8,5,4,3);ctx.fillRect(24,5,4,3);
  ctx.fillStyle='#ffb500';ctx.beginPath();ctx.arc(6,8,1.1,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(30,8,1.1,0,Math.PI*2);ctx.fill();
  ctx.fillStyle='#2a8a9a';ctx.fillRect(6,11,24,8);ctx.strokeStyle='#14100b';ctx.lineWidth=1;ctx.strokeRect(6,11,24,8);
  ctx.fillStyle='#14100b';ctx.fillRect(17,11,2,8);
@@ -158,9 +161,15 @@ function ship(x,y,scale=1){ctx.save();ctx.translate(x,y);ctx.scale(scale*1.8,sca
  ctx.fillStyle='#2e1c0d';ctx.fillRect(7,20,22,51);
  ctx.strokeStyle='#ffb500';ctx.lineWidth=.7;ctx.strokeRect(7,20,22,51);
  ctx.strokeStyle='#4a2c15';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(7,40);ctx.lineTo(29,40);ctx.moveTo(7,58);ctx.lineTo(29,58);ctx.moveTo(7,68);ctx.lineTo(29,68);ctx.stroke();
- ctx.strokeStyle='#241a10';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(16.5,20);ctx.lineTo(16.5,36);ctx.moveTo(19.5,20);ctx.lineTo(19.5,36);ctx.stroke();
+ ctx.fillStyle='#241a10';ctx.fillRect(11.5,34,13,5.5);ctx.strokeStyle='#14100b';ctx.lineWidth=.6;ctx.strokeRect(11.5,34,13,5.5);
+ ctx.fillStyle='#8a95a0';ctx.fillRect(12.8,35.2,1.2,1.2);ctx.fillRect(22,35.2,1.2,1.2);ctx.fillRect(12.8,37.6,1.2,1.2);ctx.fillRect(22,37.6,1.2,1.2);
+ ctx.fillStyle='#ffb500';ctx.fillRect(11.5,39.5,13,1.2);ctx.fillStyle='#14100b';ctx.fillRect(11.5,39.5,2,1.2);ctx.fillRect(16.5,39.5,2,1.2);ctx.fillRect(21.5,39.5,2,1.2);
+ ctx.fillStyle='#5a6470';ctx.fillRect(13.5,21,2.2,14);ctx.fillRect(20.3,21,2.2,14);
+ ctx.fillStyle='#3a2a5c';ctx.fillRect(13.5,21,2.2,2.5);ctx.fillRect(20.3,21,2.2,2.5);
  let ry=fireTimer<=0?20:20+8*clamp(fireTimer/Math.max(.001,fireInterval()),0,1);
- ctx.fillStyle='#c9d0d8';ctx.fillRect(16.2,ry+6,3.6,9);poly([[16.2,ry+6],[19.8,ry+6],[18,ry]],'#ff4d4d');ctx.fillStyle='#8a95a0';ctx.fillRect(15.5,ry+13,5,2);
+ ctx.fillStyle='#c9d0d8';ctx.fillRect(16.2,ry+6,3.6,9);poly([[16.2,ry+6],[19.8,ry+6],[18,ry]],'#ff4d4d');
+ ctx.fillStyle='#8a95a0';ctx.fillRect(15.5,ry+13,5,2);
+ ctx.fillStyle='#5a6470';ctx.fillRect(14,26.5,8,1.3);ctx.fillRect(14,31.5,8,1.3);
  ctx.drawImage(faceCv,7.7,44.5,20.6,23.2);
  ctx.fillStyle='#ff4d4d';ctx.fillRect(8,70,4,2);ctx.fillRect(24,70,4,2);
  ctx.fillStyle='#14100b';ctx.fillRect(13,74,10,4);
@@ -178,7 +187,7 @@ function draw(){const bg=ctx.createLinearGradient(0,0,W,H);bg.addColorStop(0,'#1
  for(let o of orbs){if(o.x===undefined)continue;ctx.save();ctx.translate(o.x,o.y);ctx.rotate(clock*3);ctx.shadowColor='#4de8c2';ctx.shadowBlur=14;poly([[0,-9],[9,0],[0,9],[-9,0]],'#1a4a42','#4de8c2',1.5);ctx.restore()}
  if(invul<=0||Math.floor(invul*10)%2===0)ship(p.x,p.y);
  if(shield>0){ctx.save();ctx.globalAlpha=.5+.3*Math.sin(clock*6);ctx.strokeStyle='#4de8c2';ctx.lineWidth=2;ctx.shadowColor='#4de8c2';ctx.shadowBlur=18;ctx.beginPath();ctx.arc(p.x,p.y-4,44,0,Math.PI*2);ctx.stroke();ctx.restore()}
- for(let a of particles){ctx.globalAlpha=Math.min(1,a.life/a.max*1.8);ctx.fillStyle=a.color;ctx.fillRect(a.x,a.y,a.size,a.size)}ctx.globalAlpha=1;
+ for(let a of particles){ctx.globalAlpha=Math.min(1,a.life/a.max*1.8);if(a.streak){ctx.globalAlpha*=a.glow?.85:.4;ctx.strokeStyle=a.color;ctx.lineWidth=a.glow?1.6:1.1;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(a.x-a.vx*(a.glow?.045:.03),a.y-a.vy*(a.glow?.045:.03));ctx.stroke()}else{ctx.fillStyle=a.color;ctx.fillRect(a.x,a.y,a.size,a.size)}}ctx.globalAlpha=1;
  if(transition>0){ctx.globalAlpha=Math.min(1,transition*2);ctx.textAlign='center';ctx.fillStyle='#ffe27a';ctx.font='bold 24px monospace';ctx.fillText(banner,W/2,375);ctx.globalAlpha=1}}
  ctx.restore();screen.drawImage(pc,0,0,W,H)}
 let last=performance.now();function loop(now){let dt=Math.min(.04,(now-last)/1000);last=now;update(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
