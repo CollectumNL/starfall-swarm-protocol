@@ -3,15 +3,46 @@ const c=document.querySelector('#canvas'),ctx=c.getContext('2d'),W=c.width,H=c.h
 const rand=(a,b)=>a+Math.random()*(b-a),clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),hyp=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 let state='menu',score=0,wave=1,lives=3,power=1,high=0,clock=0,elapsed=0,spawnTimer=0,fireTimer=0,invul=0,transition=0,shake=0,sound=false,audio,pressed=false,pointer=null;
 try{high=Number(localStorage.getItem('starfall-highscore'))||0}catch{}
-// The soundtrack is independent of the laser and explosion effects.
+// Decode the embedded track in Web Audio after a real user gesture.
 const soundtrack=$('#soundtrack'),musicButton=$('#music');
 let musicEnabled=true;
 try{musicEnabled=localStorage.getItem('starfall-music')!=='off'}catch{}
-soundtrack.volume=.55;
-function musicLabel(){musicButton.textContent='Muziek: '+(musicEnabled?'aan':'uit');musicButton.setAttribute('aria-pressed',String(musicEnabled))}
-function syncMusic(){if(!musicEnabled||state!=='play'){soundtrack.pause();return}const playing=soundtrack.play();if(playing&&playing.catch)playing.catch(()=>{/* Browsers may wait for a user gesture. */})}
-musicButton.onclick=()=>{musicEnabled=!musicEnabled;try{localStorage.setItem('starfall-music',musicEnabled?'on':'off')}catch{}musicLabel();syncMusic()};
-musicLabel();
+let musicContext=null,musicBuffer=null,musicDecode=null,musicSource=null,musicGain=null,musicOffset=0,musicStartedAt=0,musicRequest=0,musicPlaying=false,musicPending=false,musicFallback=false;
+soundtrack.volume=.9;
+function musicLabel(label,title=''){musicButton.textContent=label;musicButton.title=title;musicButton.setAttribute('aria-pressed',String(musicPlaying));}
+function bytesForTrack(){const raw=atob(window.STARFALL_SOUNDTRACK||'');if(!raw.length)throw Error('Soundtrack ontbreekt');const bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);return bytes}
+function stopMusic(){musicRequest++;musicPending=false;if(musicSource){if(musicBuffer&&musicContext)musicOffset=(musicOffset+Math.max(0,musicContext.currentTime-musicStartedAt))%musicBuffer.duration;try{musicSource.stop();musicSource.disconnect()}catch{}musicSource=null}soundtrack.pause();musicPlaying=false;musicLabel(musicEnabled?'Muziek starten':'Muziek: uit')}
+function playMusic(){
+ if(!musicEnabled||musicPlaying&&(!musicContext||musicContext.state==='running'||musicFallback))return;
+ const request=++musicRequest;musicPending=true;musicLabel('Muziek: laden…');
+ // Do this synchronously in the click event to unlock sound on mobile/embedded browsers.
+ try{
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC)throw Error('Web Audio ontbreekt');
+  musicContext??=new AC();
+  const resumed=musicContext.resume();
+  if(!musicDecode){musicDecode=musicContext.decodeAudioData(bytesForTrack().buffer).then(buffer=>(musicBuffer=buffer)).catch(err=>{musicDecode=null;throw err})}
+  Promise.all([resumed,musicDecode]).then(()=>{
+   if(request!==musicRequest||!musicEnabled)return;
+   if(musicContext.state!=='running')throw Error('Audio geblokkeerd');
+   if(musicSource){try{musicSource.stop();musicSource.disconnect()}catch{}}
+   musicGain??=musicContext.createGain();musicGain.gain.value=.9;musicGain.connect(musicContext.destination);
+   musicSource=musicContext.createBufferSource();musicSource.buffer=musicBuffer;musicSource.loop=true;musicSource.connect(musicGain);
+   musicStartedAt=musicContext.currentTime;musicSource.start(0,musicOffset%musicBuffer.duration);
+   musicPlaying=true;musicPending=false;musicFallback=false;musicLabel('Muziek: speelt');
+  }).catch(()=>fallbackMusic(request));
+ }catch{fallbackMusic(request)}
+ setTimeout(()=>{if(request===musicRequest&&musicPending){musicPending=false;musicLabel('Muziek: probeer opnieuw','Klik om audio opnieuw te activeren.')}},3000)
+}
+function fallbackMusic(request){
+ if(request!==musicRequest||!musicEnabled)return;
+ try{if(!soundtrack.getAttribute('src')){soundtrack.src=URL.createObjectURL(new Blob([bytesForTrack()],{type:'audio/mpeg'}))}soundtrack.muted=false;soundtrack.loop=true;const result=soundtrack.play();
+ Promise.resolve(result).then(()=>{if(request!==musicRequest){soundtrack.pause();return}musicPlaying=true;musicPending=false;musicFallback=true;musicLabel('Muziek: speelt')}).catch(()=>{if(request===musicRequest){musicPending=false;musicPlaying=false;musicLabel('Muziek: probeer opnieuw','Afspelen geweigerd. Klik om opnieuw te proberen.')}})
+ }catch{musicPending=false;musicPlaying=false;musicLabel('Muziek: probleem','Het audiobestand kon niet worden afgespeeld.')}
+}
+function syncMusic(){if(!musicEnabled||state!=='play')stopMusic();else playMusic()}
+musicButton.onclick=()=>{if(musicPlaying&&(musicFallback||!musicContext||musicContext.state==='running')){musicEnabled=false;stopMusic()}else{musicEnabled=true;playMusic()}try{localStorage.setItem('starfall-music',musicEnabled?'on':'off')}catch{}};
+musicLabel(musicEnabled?'Muziek starten':'Muziek: uit');
 const record=()=>$('#record').textContent='Highscore: '+high.toLocaleString('nl-NL');record();
 let p={x:500,y:625},shots=[],enemyShots=[],enemies=[],drops=[],particles=[],keys=new Set(),banner='';
 const stars=Array.from({length:190},()=>({x:rand(0,W),y:rand(0,H),r:rand(.4,2),s:rand(7,50),a:rand(.2,.8)}));
@@ -21,7 +52,7 @@ function overlay(mode){state=mode;syncMusic();$('#overlay').classList.remove('hi
 function start(){if(state==='pause'){state='play';$('#overlay').classList.add('hidden');syncMusic();return}score=0;wave=1;lives=3;power=1;p={x:500,y:620};shots=[];enemyShots=[];enemies=[];drops=[];particles=[];fireTimer=0;invul=0;elapsed=0;spawnTimer=1;transition=0;pointer=null;pressed=false;state='play';$('#overlay').classList.add('hidden');nextWave();hud();syncMusic()}
 function pause(){if(state==='play'){pressed=false;keys.clear();overlay('pause')}else if(state==='pause')start()}
 $('#start').onclick=start;$('#pause').onclick=pause;$('#restart').onclick=()=>{state='menu';start()};$('#sound').onclick=()=>{sound=!sound;$('#sound').textContent='Effecten: '+(sound?'aan':'uit');$('#sound').setAttribute('aria-pressed',String(sound));beep(680,.13)};
-window.addEventListener('keydown',e=>{if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='KeyP'&&!e.repeat)pause();keys.add(e.code);pointer=null});window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>{keys.clear();pressed=false;if(state==='play')pause()});
+window.addEventListener('keydown',e=>{if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='KeyP'&&!e.repeat)pause();keys.add(e.code);pointer=null});window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>{keys.clear();pressed=false});document.addEventListener('visibilitychange',()=>{if(document.hidden){keys.clear();pressed=false;if(state==='play')pause();else stopMusic()}});
 function movePointer(e){const r=c.getBoundingClientRect(),s=Math.min(r.width/W,r.height/H),ox=(r.width-W*s)/2,oy=(r.height-H*s)/2;pointer={x:clamp((e.clientX-r.left-ox)/s,30,W-30),y:clamp((e.clientY-r.top-oy)/s,380,H-32)}}
 c.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'||pressed)movePointer(e)});c.addEventListener('pointerdown',e=>{if(state!=='play')return;pressed=true;movePointer(e);c.setPointerCapture(e.pointerId)});c.addEventListener('pointerup',()=>pressed=false);c.addEventListener('pointercancel',()=>pressed=false);
 function nextWave(){elapsed=0;spawnTimer=1.1;banner=wave%4===0?'WAARSCHUWING · SENTINEL':'GOLF '+String(wave).padStart(2,'0');transition=2;enemyShots=[];const boss=wave%4===0;
