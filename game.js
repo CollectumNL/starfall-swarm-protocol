@@ -83,7 +83,7 @@ function showMenu(){
  $('#heading').innerHTML='U.P.S.<em>UNPAID PLANET SAVER</em>';
  $('#desc').textContent='De laatste koerier van de melkweg bezorgt nog één pakketje — dwars door de Kristalkliek. Vlieg 10 dieptes diep, kies na elke golf een zegen en versla de Overwachter. Wie crasht, begint opnieuw.';
  $('#start').textContent='Nieuw spel';
- $('#cont').hidden=false;$('#intro').hidden=false;$('#settings').hidden=false;
+ $('#cont').hidden=!hasMission;$('#intro').hidden=false;$('#settings').hidden=false;
  $('#settings-row').hidden=true;syncSetLabels();
  $('#new-mission').hidden=true;
  $('#back-menu').hidden=true;
