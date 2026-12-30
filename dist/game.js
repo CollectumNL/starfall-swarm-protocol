@@ -1,14 +1,15 @@
 'use strict';
 const c=document.querySelector('#canvas'),ctx=c.getContext('2d'),W=c.width,H=c.height,$=s=>document.querySelector(s);
 const rand=(a,b)=>a+Math.random()*(b-a),clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),hyp=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-let state='menu',score=0,wave=1,lives=3,power=1,high=0,clock=0,elapsed=0,spawnTimer=0,fireTimer=0,invul=0,transition=0,shake=0,sound=false,audio,pressed=false,pointer=null;
-try{high=Number(localStorage.getItem('starfall-highscore'))||0}catch{}
+let state='menu',score=0,wave=1,lives=3,power=1,high=0,clock=0,elapsed=0,spawnTimer=0,fireTimer=0,invul=0,transition=0,shake=0,sound=true,audio,pressed=false,pointer=null;
+try{high=Number(localStorage.getItem('starfall-highscore'))||0;sound=localStorage.getItem('starfall-effects-v3')!=='off'}catch{}
+let hasMission=false;
 // Decode the embedded track in Web Audio after a real user gesture.
 const soundtrack=$('#soundtrack'),musicButton=$('#music');
 let musicEnabled=true;
 try{musicEnabled=localStorage.getItem('starfall-music')!=='off'}catch{}
 let musicContext=null,musicBuffer=null,musicDecode=null,musicSource=null,musicGain=null,musicOffset=0,musicStartedAt=0,musicRequest=0,musicPlaying=false,musicPending=false,musicFallback=false;
-soundtrack.volume=.9;
+soundtrack.volume=.65;
 function musicLabel(label,title=''){musicButton.textContent=label;musicButton.title=title;musicButton.setAttribute('aria-pressed',String(musicPlaying));}
 function bytesForTrack(){const raw=atob(window.STARFALL_SOUNDTRACK||'');if(!raw.length)throw Error('Soundtrack ontbreekt');const bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);return bytes}
 function stopMusic(){musicRequest++;musicPending=false;if(musicSource){if(musicBuffer&&musicContext)musicOffset=(musicOffset+Math.max(0,musicContext.currentTime-musicStartedAt))%musicBuffer.duration;try{musicSource.stop();musicSource.disconnect()}catch{}musicSource=null}soundtrack.pause();musicPlaying=false;musicLabel(musicEnabled?'Muziek starten':'Muziek: uit')}
@@ -19,14 +20,14 @@ function playMusic(){
  try{
   const AC=window.AudioContext||window.webkitAudioContext;
   if(!AC)throw Error('Web Audio ontbreekt');
-  musicContext??=new AC();
+  musicContext??=audio??new AC();audio??=musicContext;
   const resumed=musicContext.resume();
   if(!musicDecode){musicDecode=musicContext.decodeAudioData(bytesForTrack().buffer).then(buffer=>(musicBuffer=buffer)).catch(err=>{musicDecode=null;throw err})}
   Promise.all([resumed,musicDecode]).then(()=>{
    if(request!==musicRequest||!musicEnabled)return;
    if(musicContext.state!=='running')throw Error('Audio geblokkeerd');
    if(musicSource){try{musicSource.stop();musicSource.disconnect()}catch{}}
-   musicGain??=musicContext.createGain();musicGain.gain.value=.9;musicGain.connect(musicContext.destination);
+   musicGain??=musicContext.createGain();musicGain.gain.value=.65;musicGain.connect(musicContext.destination);
    musicSource=musicContext.createBufferSource();musicSource.buffer=musicBuffer;musicSource.loop=true;musicSource.connect(musicGain);
    musicStartedAt=musicContext.currentTime;musicSource.start(0,musicOffset%musicBuffer.duration);
    musicPlaying=true;musicPending=false;musicFallback=false;musicLabel('Muziek: speelt');
@@ -46,13 +47,34 @@ musicLabel(musicEnabled?'Muziek starten':'Muziek: uit');
 const record=()=>$('#record').textContent='Highscore: '+high.toLocaleString('nl-NL');record();
 let p={x:500,y:625},shots=[],enemyShots=[],enemies=[],drops=[],particles=[],keys=new Set(),banner='';
 const stars=Array.from({length:190},()=>({x:rand(0,W),y:rand(0,H),r:rand(.4,2),s:rand(7,50),a:rand(.2,.8)}));
-function beep(freq=440,dur=.08,type='sine',vol=.025){if(!sound)return;try{audio??=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();const o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.setValueAtTime(freq,audio.currentTime);o.frequency.exponentialRampToValueAtTime(Math.max(40,freq*.5),audio.currentTime+dur);g.gain.setValueAtTime(vol,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+dur);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+dur)}catch{}}
+function unlockEffects(){if(!sound)return;try{audio??=musicContext??new (window.AudioContext||window.webkitAudioContext)();if(audio.state!=='running')audio.resume().catch(()=>{})}catch{}}
+function effectsLabel(){$('#sound').textContent='Effecten: '+(sound?'aan':'uit');$('#sound').setAttribute('aria-pressed',String(sound))}
+function beep(freq=440,dur=.08,type='sine',vol=.025){if(!sound)return;try{unlockEffects();if(!audio)return;const o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.setValueAtTime(freq,audio.currentTime);o.frequency.exponentialRampToValueAtTime(Math.max(40,freq*.5),audio.currentTime+dur);g.gain.setValueAtTime(vol,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+dur);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+dur)}catch{}}
 function hud(){$('#score').textContent=String(score).padStart(6,'0');$('#wave').textContent=String(wave).padStart(2,'0');$('#lives').textContent='◆ '.repeat(lives).trim()||'—';$('#power').textContent='LV '+power}
-function overlay(mode){state=mode;syncMusic();$('#overlay').classList.remove('hidden');if(mode==='pause'){$('#eyebrow').textContent='Missie gepauzeerd';$('#heading').innerHTML='PAUZE';$('#desc').textContent='Je voortgang blijft behouden.';$('#start').textContent='Hervat missie'}else if(mode==='over'){$('#eyebrow').textContent='Signaal verloren';$('#heading').innerHTML='MISSIE<em>AFGEBROKEN</em>';$('#desc').textContent='Score: '+score.toLocaleString('nl-NL')+' · Golf '+wave;$('#start').textContent='Opnieuw proberen'}record()}
-function start(){if(state==='pause'){state='play';$('#overlay').classList.add('hidden');syncMusic();return}score=0;wave=1;lives=3;power=1;p={x:500,y:620};shots=[];enemyShots=[];enemies=[];drops=[];particles=[];fireTimer=0;invul=0;elapsed=0;spawnTimer=1;transition=0;pointer=null;pressed=false;state='play';$('#overlay').classList.add('hidden');nextWave();hud();syncMusic()}
-function pause(){if(state==='play'){pressed=false;keys.clear();overlay('pause')}else if(state==='pause')start()}
-$('#start').onclick=start;$('#pause').onclick=pause;$('#restart').onclick=()=>{state='menu';start()};$('#sound').onclick=()=>{sound=!sound;$('#sound').textContent='Effecten: '+(sound?'aan':'uit');$('#sound').setAttribute('aria-pressed',String(sound));beep(680,.13)};
-window.addEventListener('keydown',e=>{if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='KeyP'&&!e.repeat)pause();keys.add(e.code);pointer=null});window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>{keys.clear();pressed=false});document.addEventListener('visibilitychange',()=>{if(document.hidden){keys.clear();pressed=false;if(state==='play')pause();else stopMusic()}});
+function showMenu(){
+ state='menu';keys.clear();pointer=null;pressed=false;
+ $('#overlay').classList.remove('hidden');
+ $('#eyebrow').textContent='Een originele arcade shooter';
+ $('#heading').innerHTML='STARFALL<em>SWARM PROTOCOL</em>';
+ $('#desc').textContent='Een zwerm levende kristallen dreigt de buitenpost te vernietigen. Ontwijk hun vuur, verzamel upgrades en overleef elke golf.';
+ $('#start').textContent=hasMission?'Missie hervatten':'Start missie';
+ $('#new-mission').hidden=!hasMission;
+ $('#back-menu').hidden=true;
+ $('#mission-info').hidden=!hasMission;
+ $('#mission-info').textContent=hasMission?'Missie opgeslagen in deze sessie · Golf '+wave+' · Score '+score.toLocaleString('nl-NL'):'';
+ record();if(musicEnabled)playMusic();
+}
+function overlay(mode){state=mode;syncMusic();$('#overlay').classList.remove('hidden');
+ $('#new-mission').hidden=true;$('#back-menu').hidden=false;$('#mission-info').hidden=true;
+ if(mode==='pause'){$('#eyebrow').textContent='Missie gepauzeerd';$('#heading').innerHTML='PAUZE';$('#desc').textContent='Je voortgang blijft behouden.';$('#start').textContent='Hervat missie'}
+ else if(mode==='over'){hasMission=false;$('#eyebrow').textContent='Signaal verloren';$('#heading').innerHTML='MISSIE<em>AFGEBROKEN</em>';$('#desc').textContent='Score: '+score.toLocaleString('nl-NL')+' · Golf '+wave;$('#start').textContent='Opnieuw proberen'}record()}
+function resumeMission(){state='play';$('#overlay').classList.add('hidden');unlockEffects();syncMusic()}
+function newMission(){hasMission=true;score=0;wave=1;lives=3;power=1;p={x:500,y:620};shots=[];enemyShots=[];enemies=[];drops=[];particles=[];fireTimer=0;invul=0;elapsed=0;spawnTimer=1;transition=0;pointer=null;pressed=false;keys.clear();state='play';$('#overlay').classList.add('hidden');unlockEffects();nextWave();hud();syncMusic()}
+function start(){if(state==='pause'||state==='menu'&&hasMission)resumeMission();else newMission()}
+function pause(){if(state==='play'){pressed=false;keys.clear();overlay('pause')}else if(state==='pause')resumeMission()}
+$('#start').onclick=start;$('#pause').onclick=pause;$('#menu').onclick=showMenu;$('#back-menu').onclick=showMenu;$('#new-mission').onclick=newMission;
+$('#sound').onclick=()=>{sound=!sound;try{localStorage.setItem('starfall-effects-v3',sound?'on':'off')}catch{}effectsLabel();if(sound){unlockEffects();beep(680,.13,'triangle',.07)}};effectsLabel();
+window.addEventListener('keydown',e=>{if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Escape'].includes(e.code))e.preventDefault();if(e.code==='Escape'&&!e.repeat){showMenu();return}if(e.code==='KeyP'&&!e.repeat)pause();keys.add(e.code);pointer=null});window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>{keys.clear();pressed=false});document.addEventListener('visibilitychange',()=>{if(document.hidden){keys.clear();pressed=false;if(state==='play')pause();else stopMusic()}});
 function movePointer(e){const r=c.getBoundingClientRect(),s=Math.min(r.width/W,r.height/H),ox=(r.width-W*s)/2,oy=(r.height-H*s)/2;pointer={x:clamp((e.clientX-r.left-ox)/s,30,W-30),y:clamp((e.clientY-r.top-oy)/s,380,H-32)}}
 c.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'||pressed)movePointer(e)});c.addEventListener('pointerdown',e=>{if(state!=='play')return;pressed=true;movePointer(e);c.setPointerCapture(e.pointerId)});c.addEventListener('pointerup',()=>pressed=false);c.addEventListener('pointercancel',()=>pressed=false);
 function nextWave(){elapsed=0;spawnTimer=1.1;banner=wave%4===0?'WAARSCHUWING · SENTINEL':'GOLF '+String(wave).padStart(2,'0');transition=2;enemyShots=[];const boss=wave%4===0;
@@ -60,7 +82,7 @@ function nextWave(){elapsed=0;spawnTimer=1.1;banner=wave%4===0?'WAARSCHUWING · 
  else{let rows=Math.min(4,2+Math.floor(wave/3)),cols=Math.min(10,6+Math.floor(wave/2));for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){let x=500+(col-(cols-1)/2)*82,y=145+row*68;let type=row===0&&wave>1?'guard':(col+row)%3===0?'swift':'drone',hp=type==='guard'?3:1+Math.floor(wave/7);enemies.push({x,y:-80-row*68,bx:x,by:y,r:type==='guard'?22:19,type,hp,max:hp,phase:col*.21+row*.65,shoot:rand(1.8,5.3),dive:0})}}
  beep(250,.3,'triangle',.04)}
 function burst(x,y,color,n=18){for(let i=0;i<n;i++){let a=rand(0,Math.PI*2),v=rand(30,220);particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:rand(.18,.65),max:.65,color,size:rand(1,4)})}}
-function playerFire(){const angles=power===1?[0]:power===2?[-.08,.08]:power===3?[-.17,0,.17]:[-.25,-.08,.08,.25];angles.forEach((a,i)=>shots.push({x:p.x+(i-(angles.length-1)/2)*10,y:p.y-20,vx:Math.sin(a)*660,vy:-Math.cos(a)*660}));beep(850,.055,'triangle',.013);fireTimer=.17}
+function playerFire(){const angles=power===1?[0]:power===2?[-.08,.08]:power===3?[-.17,0,.17]:[-.25,-.08,.08,.25];angles.forEach((a,i)=>shots.push({x:p.x+(i-(angles.length-1)/2)*10,y:p.y-20,vx:Math.sin(a)*660,vy:-Math.cos(a)*660}));beep(1100,.085,'triangle',.095);beep(1800,.035,'sine',.032);fireTimer=.17}
 function enemyFire(e){let a=Math.atan2(p.y-e.y,p.x-e.x),spd=155+wave*15;for(let ang of e.type==='boss'?[-.6,-.3,0,.3,.6]:[0]){enemyShots.push({x:e.x,y:e.y+12,vx:Math.cos(a+ang)*spd,vy:Math.sin(a+ang)*spd,r:e.type==='boss'?7:5})}}
 function hitPlayer(){if(invul>0)return;lives--;power=Math.max(1,power-1);invul=2.2;shake=9;burst(p.x,p.y,'#ff7789',35);beep(95,.25,'sawtooth',.045);hud();if(lives===0){high=Math.max(high,score);try{localStorage.setItem('starfall-highscore',high)}catch{}overlay('over')}}
 function update(dt){clock+=dt;for(let s of stars){s.y+=s.s*dt;if(s.y>H){s.y=0;s.x=rand(0,W)}}if(state!=='play')return;elapsed+=dt;transition=Math.max(0,transition-dt);invul=Math.max(0,invul-dt);fireTimer-=dt;shake=Math.max(0,shake-dt*30);
