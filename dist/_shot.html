@@ -1,0 +1,20 @@
+<!doctype html><style>body{margin:0;background:#000}iframe{border:0;width:1000px;height:750px}#snaps{position:fixed;top:0;left:0;display:none}#snaps img{width:500px}</style>
+<iframe id="f" src="index.html?dev"></iframe>
+<div id="snaps"><img id="s1"><img id="s2"></div>
+<script>
+let step=0;
+setInterval(()=>{
+  try{
+    const w=document.getElementById('f').contentWindow;
+    const st=w.eval('state');
+    if(!step&&w.devJump){step=1;w.devJump(1)}
+    else if(st==='monsterintro'||st==='levelcard'){w.dispatchEvent(new w.KeyboardEvent('keydown',{code:'Space'}))}
+    else if(step===1&&st==='play'){step=2;document.getElementById('s1').src=w.eval('mods.karton=1;kartonHp=15;draw();c.toDataURL()')}
+    else if(step===2){step=3;
+      w.eval('hull=80;kartonHp=0;draw()');
+      document.getElementById('s2').src=w.eval('c.toDataURL()');
+      document.getElementById('snaps').style.display='flex';document.getElementById('f').style.display='none'}
+    document.title='STEP:'+step+' ST:'+st;
+  }catch(e){document.title='ERR:'+e.message}
+},400);
+</script>
