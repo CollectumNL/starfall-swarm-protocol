@@ -1,7 +1,7 @@
 # publish.ps1 — deploy U.P.S.: cache-bust bump + versietag + commit main + sync gh-pages
 # Gebruik:  .\publish.ps1 "v0.7.5 - korte omschrijving"
 param([Parameter(Mandatory=$true)][string]$msg)
-$ErrorActionPreference = 'Stop'
+$ErrorActionPreference = 'Continue' # git schrijft normale output naar stderr; 'Stop' zou het script afbreken
 $git  = "C:\Users\carlo\AppData\Local\GitHubDesktop\app-4.0.1\resources\app\git\cmd\git.exe"
 $root = "C:\Users\carlo\OneDrive\Documenten\GitHub\starfall-swarm-protocol"
 Set-Location $root
