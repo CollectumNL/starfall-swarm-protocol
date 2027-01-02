@@ -97,16 +97,25 @@ function effectsLabel(){$('#sound').textContent='Effecten: '+(sound?'aan':'uit')
 function beep(freq=440,dur=.08,type='sine',vol=.025){if(!sound)return;try{unlockEffects();if(!audio)return;const o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.setValueAtTime(freq,audio.currentTime);o.frequency.exponentialRampToValueAtTime(Math.max(40,freq*.5),audio.currentTime+dur);g.gain.setValueAtTime(vol,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+dur);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+dur)}catch{}}
 // ---- Roguelike run structure: 10 dieptes, permadeath, upgrade-keuze na elke golf ----
 let raketMax=2;try{raketMax=Math.min(4,Math.max(2,parseInt(localStorage.getItem('starfall-raketmax')||'2')||2))}catch{}
+// Preserve existing saves, including wins before level 4 rockets were obtainable.
+if(wins>0)raketMax=4;
+let raketAtStart=raketMax;
+function unlockRocket(level){
+ if(level<=raketMax)return false;
+ raketMax=level;
+ try{localStorage.setItem('starfall-raketmax',String(level))}catch{}
+ return true;
+}
 const UPGRADES=[
  {id:'raket2',tag:'SPLITS',name:'Dubbele Bezorging',desc:'Vuurt 2 raketten tegelijk af',max:1,rarity:'uncommon',raket:2},
 {id:'raket3',tag:'SPLITS',name:'Drievoudige Bezorging',desc:'Vuurt 3 raketten tegelijk af',max:1,rarity:'rare',raket:3},
 {id:'raket4',tag:'SPLITS',name:'Vierdubbele Bezorging',desc:'Vuurt 4 raketten tegelijk af',max:1,rarity:'epic',raket:4},
- {id:'rate',tag:'TEMPO',name:'Vuur overklokken',desc:'20% sneller vuren',max:3,rarity:'common'},
- {id:'damage',tag:'SCHADE',name:'Versterkte lading',desc:'+1 schade per treffer',max:3,rarity:'common'},
+ {id:'rate',tag:'TEMPO',name:'Vuur overklokken',desc:'Per keer 0,048 s korter tussen salvo’s',max:3,rarity:'common'},
+ {id:'damage',tag:'SCHADE',name:'Versterkte lading',desc:'+5 schade per raket',max:3,rarity:'common'},
  {id:'pierce',tag:'FASE',name:'Fasekogels',desc:'Schoten doorboren +1 vijand',max:2,rarity:'common'},
  {id:'speed',tag:'MOTOR',name:'Ion-drijfwerk',desc:'+12% bewegingssnelheid',max:3,rarity:'common'},
- {id:'hull',tag:'HP',name:'Versterkte romp',desc:'+25 max HP en herstel 25',max:2,rarity:'common'},
-{id:'karton',tag:'ARMOR',name:'Extra laag karton',desc:`+${KARTON_ARMOR} armor — vangt schade op tot het karton op is`,max:1,rarity:'common'},
+ {id:'hull',tag:'HP',name:'Bubbeltjesplastic',desc:'+25 max HP en herstel 25 HP',max:2,rarity:'uncommon'},
+{id:'karton',tag:'KARTON',name:'Extra laag karton',desc:`Tijdelijk schild voor ${KARTON_ARMOR} schade`,max:1,rarity:'common'},
  {id:'shield',tag:'SCHILD',name:'Deflectorschild',desc:'Blokkeert 1 treffer per golf',max:2,rarity:'common'},
  {id:'orb',tag:'DRONE',name:'Orbitale drone',desc:'+1 drone die automatisch vuurt',max:3,rarity:'common'},
  {id:'magnet',tag:'MAGNEET',name:'Tractorveld',desc:'Pickups van grotere afstand aantrekken',max:2,rarity:'common'},
@@ -164,7 +173,7 @@ function overlay(mode){state=mode;syncMusic();$('#overlay').classList.remove('hi
  else if(mode==='over'){hasMission=false;$('#eyebrow').textContent='Signaal verloren';$('#heading').innerHTML='RUN<em>BEËINDIGD</em>';$('#desc').textContent='Score: '+score.toLocaleString('nl-NL')+' · Diepte '+wave+'/10 bereikt. De zwerm wacht op je volgende run.';$('#start').textContent='Nieuwe run'}
  else if(mode==='won'){hasMission=false;$('#eyebrow').textContent='De kliek is verslagen';$('#heading').innerHTML='RUN<em>VOLTOOID</em>';$('#desc').textContent='Alle 10 dieptes overwonnen · Score: '+score.toLocaleString('nl-NL');$('#start').textContent='Nieuwe run'}record()}
 function resumeMission(){state=sbIntro?'sbintro':'play';$('#overlay').classList.add('hidden');unlockEffects();syncMusic()}
-function newMission(){hasMission=true;score=0;wave=1;hull=100;mods={};introduced={};monsterIntro=null;reinforce=0;subwave=0;l4phase=0;bhT=0;sayQ=null;dsort=null;l4u=0;l4head=null;bhS=null;sbIntro=null;sbMusicOn=false;introBelt=0;armed=true;orbs=[];shield=0;shieldMax=0;kartonHp=0;p={x:500,y:620};shots=[];enemyShots=[];enemies=[];drops=[];particles=[];fireTimer=0;invul=0;elapsed=0;spawnTimer=1;transition=0;pointer=null;pressed=false;keys.clear();state='play';$('#overlay').classList.add('hidden');$('#upgrade').classList.add('hidden');unlockEffects();nextWave();hud();loadout();syncMusic()}
+function newMission(){hasMission=true;score=0;wave=1;hull=100;mods={};raketAtStart=raketMax;introduced={};monsterIntro=null;reinforce=0;subwave=0;l4phase=0;bhT=0;sayQ=null;dsort=null;l4u=0;l4head=null;bhS=null;sbIntro=null;sbMusicOn=false;introBelt=0;armed=true;orbs=[];shield=0;shieldMax=0;kartonHp=0;p={x:500,y:620};shots=[];enemyShots=[];enemies=[];drops=[];particles=[];fireTimer=0;invul=0;elapsed=0;spawnTimer=1;transition=0;pointer=null;pressed=false;keys.clear();state='play';$('#overlay').classList.add('hidden');$('#upgrade').classList.add('hidden');unlockEffects();nextWave();hud();loadout();syncMusic()}
 function start(){if(state==='pause')resumeMission();else fadeToRun()}
 function pause(){if(state==='cine'&&cine){cine.paused=!cine.paused;return}if(state==='play'||state==='sbintro'){pressed=false;keys.clear();overlay('pause')}else if(state==='pause')resumeMission()}
 $('#start').onclick=start;$('#pause').onclick=pause;$('#menu').onclick=showMenu;$('#back-menu').onclick=showMenu;$('#new-mission').onclick=newMission;
@@ -180,7 +189,7 @@ function devFoe(k){newMission();enemies=[];reinforce=0;subwave=0;l4phase=0;bhT=0
 if(new URLSearchParams(location.search).has('dev')){$('#devrow').hidden=false;$('#devrow2').hidden=false;let dl=$('#devlvls');for(let n=1;n<=10;n++){let b=document.createElement('button');b.textContent=String(n).padStart(2,'0')+(n>5?' 🚧':'');b.onclick=()=>devJump(n);dl.appendChild(b)}
  let df=$('#devfoes');[['drone','POSTDUIF'],['express','EXPRESS'],['retour','RETOUR'],['swift','FLINKER'],['guard','VOOGD'],['voorganger','SORTEERBAAS'],['overwachter','OVERWACHTER']].forEach(([k,l])=>{let b=document.createElement('button');b.textContent=l;b.onclick=()=>devFoe(k);df.appendChild(b)})}
 $('#sound').onclick=()=>{sound=!sound;try{localStorage.setItem('starfall-effects-v3',sound?'on':'off')}catch{}effectsLabel();if(sound){unlockEffects();beep(680,.13,'triangle',.07)}};effectsLabel();
-window.addEventListener('keydown',e=>{if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Escape'].includes(e.code))e.preventDefault();if(state==='cine'&&cine){if(e.code==='Escape'){keys.add('Escape');return}if((e.code==='Space'||e.code==='Enter')&&!e.repeat){cineNext();return}if(e.code==='KeyP'&&!e.repeat)cine.paused=!cine.paused;return}if(state==='levelcard'&&e.code==='Space'&&!e.repeat){cardT=0;return}if(state==='monsterintro'&&(e.code==='Space'||e.code==='Enter')&&!e.repeat){dismissMonster();return}if(state==='sbintro'){if(e.code==='Escape'&&!e.repeat){sbIntroEnd();return}if((e.code==='Space'||e.code==='Enter')&&!e.repeat){sbiNext();return}if(e.code==='KeyP'&&!e.repeat){pause();return}return}if(state==='raketunlock'){if(!e.repeat&&(e.code==='Space'||e.code==='Enter'||e.code==='Escape')){offerUpgrades();return}return}if(e.code==='Escape'&&!e.repeat){showMenu();return}if(e.code==='KeyP'&&!e.repeat)pause();if(sayQ&&state==='play'&&(e.code==='Space'||e.code==='Enter')&&!e.repeat){advSay();return}if(state==='upgrade'&&['Digit1','Digit2','Digit3','Numpad1','Numpad2','Numpad3'].includes(e.code)){chooseUpgrade(Number(e.code.slice(-1))-1);return}keys.add(e.code);pointer=null});window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>{keys.clear();pressed=false});document.addEventListener('visibilitychange',()=>{if(document.hidden){keys.clear();pressed=false;if(state==='play'||state==='sbintro')pause();else if(state==='cine'&&cine)cine.paused=true;else stopMusic()}});
+window.addEventListener('keydown',e=>{if($('#hatse-guide').open)return;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Escape'].includes(e.code))e.preventDefault();if(state==='cine'&&cine){if(e.code==='Escape'){keys.add('Escape');return}if((e.code==='Space'||e.code==='Enter')&&!e.repeat){cineNext();return}if(e.code==='KeyP'&&!e.repeat)cine.paused=!cine.paused;return}if(state==='levelcard'&&e.code==='Space'&&!e.repeat){cardT=0;return}if(state==='monsterintro'&&(e.code==='Space'||e.code==='Enter')&&!e.repeat){dismissMonster();return}if(state==='sbintro'){if(e.code==='Escape'&&!e.repeat){sbIntroEnd();return}if((e.code==='Space'||e.code==='Enter')&&!e.repeat){sbiNext();return}if(e.code==='KeyP'&&!e.repeat){pause();return}return}if(state==='raketunlock'){if(!e.repeat&&(e.code==='Space'||e.code==='Enter'||e.code==='Escape')){offerUpgrades();return}return}if(e.code==='Escape'&&!e.repeat){showMenu();return}if(e.code==='KeyP'&&!e.repeat)pause();if(sayQ&&state==='play'&&(e.code==='Space'||e.code==='Enter')&&!e.repeat){advSay();return}if(state==='upgrade'&&['Digit1','Digit2','Digit3','Numpad1','Numpad2','Numpad3'].includes(e.code)){chooseUpgrade(Number(e.code.slice(-1))-1);return}keys.add(e.code);pointer=null});window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>{keys.clear();pressed=false});document.addEventListener('visibilitychange',()=>{if(document.hidden){keys.clear();pressed=false;if(state==='play'||state==='sbintro')pause();else if(state==='cine'&&cine)cine.paused=true;else stopMusic()}});
 function movePointer(e){const r=c.getBoundingClientRect(),s=Math.min(r.width/W,r.height/H),ox=(r.width-W*s)/2,oy=(r.height-H*s)/2;pointer={x:clamp((e.clientX-r.left-ox)/s,30,W-30),y:clamp((e.clientY-r.top-oy)/s,50,H-32)}}
 c.addEventListener('pointermove',e=>{let r=c.getBoundingClientRect(),s=Math.min(r.width/W,r.height/H),ox=(r.width-W*s)/2,oy=(r.height-H*s)/2;hovPt={x:(e.clientX-r.left-ox)/s,y:(e.clientY-r.top-oy)/s};c.style.cursor=state==='monsterintro'&&hovPt.x>=380&&hovPt.x<=620&&hovPt.y>=606&&hovPt.y<=654?FACE_CURSOR:'default';if(e.pointerType==='mouse'||pressed)movePointer(e)});c.addEventListener('pointerdown',e=>{if(state==='cine'){cineNext();return}if(state==='monsterintro'){let r=c.getBoundingClientRect(),s=Math.min(r.width/W,r.height/H),ox=(r.width-W*s)/2,oy=(r.height-H*s)/2,mx=(e.clientX-r.left-ox)/s,my=(e.clientY-r.top-oy)/s;if(mx>=380&&mx<=620&&my>=606&&my<=654)dismissMonster();return}if(state==='levelcard'){cardT=0;return}if(state==='sbintro'){sbiNext();return}if(state==='raketunlock'){offerUpgrades();return}if(state!=='play')return;if(sayQ){advSay();return}pressed=true;movePointer(e);c.setPointerCapture(e.pointerId)});c.addEventListener('pointerup',()=>pressed=false);c.addEventListener('pointercancel',()=>pressed=false);
 // ---- Golf-generatie: willekeurige formaties per diepte ----
@@ -223,7 +232,13 @@ function nextWave(){elapsed=0;spawnTimer=1.1;shield=shieldMax;enemyShots=[];subw
 const REROLL_COST=750;
 let rerolled=false;
 function upgradePool(){
- return UPGRADES.filter(u=>u.raket?(mods.raket||1)===u.raket-1&&u.raket<=raketMax:(mods[u.id]||0)<u.max)
+ // wave is the completed level. The first level-5 reward still uses the early pool.
+ return UPGRADES.filter(u=>{
+  if(u.raket && ((mods.raket||1)!==u.raket-1 || u.raket>raketMax))return false;
+  if(!u.raket && (mods[u.id]||0)>=u.max)return false;
+  return wave>5 || u.rarity==='common' || u.rarity==='uncommon'
+   || (u.raket && u.raket<=raketAtStart);
+ });
 }
 function rollCards(pool,previous=[]){
  const cards=[];
@@ -399,7 +414,7 @@ function sbUpdate(e,dt){
   e.dashCd-=dt;if(e.dashCd<=0&&!e.special){e.special='dash';e.warn=.6;beep(500,.2,'triangle',.04)}}
  e.face=e.painT>0?2:f<.3?3:(e.warn>0||e.windup>0||e.atk1<.45||e.atk2<.45)?1:0}
 function debris(x,y){let cols=['#a8622a','#8a5a30','#e8e0d0','#f5f0e6','#5a3418','#7a4520'];for(let i=0;i<22;i++)particles.push({x,y,vx:rand(-180,180),vy:rand(-200,70),life:rand(.4,.85),max:.85,color:cols[i%6],size:rand(2,5),streak:0});beep(70,.3,'square',.05)}
-function hitPlayer(dmg=10){if(invul>0)return;if(shield>0){shield--;invul=1.2;shake=6;burst(p.x,p.y,'#FFD700',26);beep(300,.2,'square',.05);hud();return}if(kartonHp>0){let k=Math.min(kartonHp,dmg);kartonHp-=k;dmg-=k;if(kartonHp<=0){burst(p.x,p.y,'#c89669',20);beep(150,.25,'triangle',.04)}}hull-=dmg;invul=2.2;shake=9;burst(p.x,p.y,'#ff6e8a',35);beep(95,.25,'sawtooth',.045);hud();if(hull<=0){high=Math.max(high,score);try{localStorage.setItem('starfall-highscore',high)}catch{}overlay('over')}}
+function hitPlayer(dmg=10){if(invul>0)return;if(shield>0){shield--;invul=1.2;shake=6;burst(p.x,p.y,'#FFD700',26);beep(300,.2,'square',.05);hud();return}if(kartonHp>0){let k=Math.min(kartonHp,dmg);kartonHp-=k;dmg-=k;if(kartonHp<=0){delete mods.karton;loadout();burst(p.x,p.y,'#c89669',20);beep(150,.25,'triangle',.04)}}hull-=dmg;invul=2.2;shake=9;burst(p.x,p.y,'#ff6e8a',35);beep(95,.25,'sawtooth',.045);hud();if(hull<=0){high=Math.max(high,score);try{localStorage.setItem('starfall-highscore',high)}catch{}overlay('over')}}
 function update(dt){clock+=dt;const mt=wantedTrack();if(mt!==musicTrack)switchMusic(mt);for(let s of stars){s.y+=s.s*travelSpeed()*dt;if(s.y>H){s.y=0;s.x=rand(0,W)}}
  for(let a of particles){a.x+=a.vx*dt;a.y+=a.vy*dt;a.life-=dt;if(a.feather)a.x+=Math.sin(a.life*7)*42*dt;
   if(a.metal){a.angle+=a.spin*dt;a.vy+=230*dt;a.vx*=1-1.6*dt}
@@ -430,7 +445,7 @@ function update(dt){clock+=dt;const mt=wantedTrack();if(mt!==musicTrack)switchMu
    if(dsort.t>2.2&&!dsort.e3){dsort.e3=1;debris(dsort.x,dsort.y);dsort.drv={x:dsort.x,y:dsort.y-10,rot:0};for(let i=0;i<3;i++)particles.push({x:dsort.x+rand(-60,60),y:dsort.y,vx:rand(-120,120),vy:rand(-80,20),life:rand(1,2),max:2,color:'#e8e0d0',size:2,feather:1})}}
   if(dsort.drv){dsort.drv.y-=30*dt;dsort.drv.x+=22*dt;dsort.drv.rot+=dt*.5}
   if(dsort.t>3&&!dsort.said){dsort.said=1;say([['B.O.B.','Goed nieuws, Johan. De storing is verholpen.'],['B.O.B.','De oorzaak is inmiddels ook verdwenen.']])}
-  if(dsort.said&&!sayQ){dsort.vt=(dsort.vt||0)+dt;if(dsort.vt>2.8){dsort=null;if(raketMax<3){raketMax=3;try{localStorage.setItem('starfall-raketmax','3')}catch{};state='raketunlock';syncMusic()}else offerUpgrades()}}}
+  if(dsort.said&&!sayQ){dsort.vt=(dsort.vt||0)+dt;if(dsort.vt>2.8){dsort=null;if(unlockRocket(3)){state='raketunlock';syncMusic()}else offerUpgrades()}}}
  if(sayQ){sayQ.t+=dt;if(sayQ.t>2.6){sayQ.t=0;sayQ.i++;if(sayQ.i>=sayQ.lines.length)sayQ=null}}
  let spd=moveSpeed(),dx=(keys.has('ArrowRight')||keys.has('KeyD')?1:0)-(keys.has('ArrowLeft')||keys.has('KeyA')?1:0),dy=(keys.has('ArrowDown')||keys.has('KeyS')?1:0)-(keys.has('ArrowUp')||keys.has('KeyW')?1:0),ox=p.x,oy=p.y;if(dx||dy){let mag=Math.hypot(dx,dy);p.x+=dx/mag*spd*dt;p.y+=dy/mag*spd*dt}else if(pointer){p.x+=(pointer.x-p.x)*Math.min(1,dt*13);p.y+=(pointer.y-p.y)*Math.min(1,dt*13)}p.x=clamp(p.x,28,W-28);p.y=clamp(p.y,50,H-32);
  let pvx=(p.x-ox)/dt,pvy=(p.y-oy)/dt,ps=Math.hypot(pvx,pvy);for(let s of stars){let d=(s.s/85);s.x-=pvx*dt*.05*d;s.y-=pvy*dt*.06*d;if(s.x<-4)s.x+=W+8;if(s.x>W+4)s.x-=W+8;if(s.y<-4)s.y+=H+8;if(s.y>H+4)s.y-=H+8}if(ps>60&&Math.random()<.55){let yel=Math.random()<.22;particles.push({x:p.x+rand(-18,18),y:p.y+rand(-70,45),vx:-pvx*1.05+rand(-25,25),vy:-pvy*1.05+rand(-25,25),life:yel?rand(.45,.9):rand(.15,.35),max:yel?.9:.35,color:yel?'#FFD700':'#5a7a7a',size:1,streak:1,glow:yel?1:0})}
@@ -488,7 +503,7 @@ else{e.hp-=b.dmg||1;if(e.sb&&e.painCd<=0){e.painT=.2;e.painCd=1.15}if(b.pierce>0
   else if(l4phase===2&&dr.filter(e=>e.fast).length<=2){l4phase=3;spawnDrones(4);beep(250,.3,'triangle',.04);spawnTimer=1.1;hud()}
   else if(l4phase===3&&!enemies.length){l4phase=4;bhT=.01;banner='⚠ ZWART GAT GEDETECTEERD';transition=2.6;shake=8;beep(55,.9,'sawtooth',.05)}}
  if(reinforce>0&&enemies.filter(e=>e.type==='drone').length===1){reinforce--;subwave=2;spawnDrones(6,wave===3?1:0,wave===3?0:1);banner=wave===3?'EXPRESS DUIVEN':'RETOUR DUIVEN';transition=1.8;beep(250,.3,'triangle',.04);spawnTimer=1.1;hud();checkMonsterIntro()}
- else if(!enemies.length&&!(wave===4&&l4phase)&&!dsort){spawnTimer-=dt;if(spawnTimer<=0){if(reinforce>0){reinforce--;subwave=2;spawnDrones(6,wave===3?1:0,wave===3?0:1);banner=wave===3?'EXPRESS DUIVEN':'RETOUR DUIVEN';transition=1.8;beep(250,.3,'triangle',.04);spawnTimer=1.1;hud();checkMonsterIntro()}else if(wave>=MAX_WAVE){high=Math.max(high,score);wins++;try{localStorage.setItem('starfall-highscore',high);localStorage.setItem('starfall-wins',wins)}catch{}overlay('won')}else offerUpgrades()}}
+ else if(!enemies.length&&!(wave===4&&l4phase)&&!dsort){spawnTimer-=dt;if(spawnTimer<=0){if(reinforce>0){reinforce--;subwave=2;spawnDrones(6,wave===3?1:0,wave===3?0:1);banner=wave===3?'EXPRESS DUIVEN':'RETOUR DUIVEN';transition=1.8;beep(250,.3,'triangle',.04);spawnTimer=1.1;hud();checkMonsterIntro()}else if(wave>=MAX_WAVE){high=Math.max(high,score);wins++;const newRocket=unlockRocket(4);try{localStorage.setItem('starfall-highscore',high);localStorage.setItem('starfall-wins',wins)}catch{}overlay('won');if(newRocket)$('#desc').textContent+=' · Vierdubbele Bezorging vrijgespeeld! Kies eerst raket 2 en 3 in je volgende run.'}else offerUpgrades()}}
 }
 function poly(points,fill,stroke,width=1){ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke()}}
 function sprite(name){const img=new Image();img.src=name+'.png';return img}
@@ -624,7 +639,7 @@ function drawRaketUnlock(){
  ctx.imageSmoothingEnabled=false;ctx.drawImage(LAUNCH3_CV,452,py+76,96,96);ctx.imageSmoothingEnabled=true;
  ctx.fillStyle='#fff2c8';ctx.font='900 24px monospace';ctx.fillText('RAKETLEVEL 3',500,py+202);
  ctx.fillStyle='#0d1a24';ctx.fillRect(460,py+216,80,20);ctx.strokeStyle='#4a9ae8';ctx.lineWidth=1.5;ctx.strokeRect(460,py+216,80,20);ctx.fillStyle='#6ab0ff';ctx.font='bold 12px monospace';ctx.fillText('RARE',500,py+230);
- ctx.fillStyle='#9aa8a8';ctx.font='13px monospace';ctx.fillText('Vanaf nu beschikbaar bij toekomstige upgradekeuzes.',500,py+262);
+ ctx.fillStyle='#9aa8a8';ctx.font='13px monospace';ctx.fillText('Vanaf level 6 en in latere runs, na raket 2.',500,py+262);
  ctx.fillStyle='#5a7a7a';ctx.font='12px monospace';ctx.fillText('Vereiste: Dubbele Bezorging',500,py+284);
  ctx.fillStyle='#0d1414';ctx.fillRect(px+30,py+300,pw-60,90);ctx.strokeStyle='#2F4F4F';ctx.lineWidth=1.5;ctx.strokeRect(px+30,py+300,pw-60,90);
  ctx.imageSmoothingEnabled=false;ctx.drawImage(portraits['Boordcomputer'],px+42,py+310,62,62);ctx.imageSmoothingEnabled=true;
@@ -1170,7 +1185,7 @@ function updateCine(dt){if(cine.paused)return;cine.t+=dt;cine.sceneT+=dt;cine.fa
  if(sh.txt){let n=sh.txt.length,shown=Math.floor(cine.t*55);cine.blip-=dt;if(shown>0&&shown<=n&&cine.blip<=0){cine.blip=.06;beep(sh.who==='Boordcomputer'?rand(320,380):rand(150,200),.02,'square',.011)}
   if(shown>=n&&cine.t>=(sh.dur||n/55+1.3))cineStep()}
  else if(cine.t>=(sh.dur||1))cineStep()}
-function enterLevelCard(){score=0;wave=1;hull=100;mods={};orbs=[];shield=0;shieldMax=0;kartonHp=0;introduced={};monsterIntro=null;reinforce=0;subwave=0;p={x:500,y:620};shots=[];enemyShots=[];enemies=[];drops=[];particles=[];elapsed=0;invul=0;fireTimer=0;transition=0;banner='';cardT=3;state='levelcard';hud();loadout()}
+function enterLevelCard(){score=0;wave=1;hull=100;mods={};raketAtStart=raketMax;orbs=[];shield=0;shieldMax=0;kartonHp=0;introduced={};monsterIntro=null;reinforce=0;subwave=0;p={x:500,y:620};shots=[];enemyShots=[];enemies=[];drops=[];particles=[];elapsed=0;invul=0;fireTimer=0;transition=0;banner='';cardT=3;state='levelcard';hud();loadout()}
 function runIntro(){startCine(STORY_SHOTS,showMenu)}
 function runStart(){startCine(START_SHOTS,()=>{markIntroSeen();enterLevelCard()});unlockEffects();playMusic()}
 function runBrief(){runStart()}
@@ -1192,6 +1207,26 @@ const BESTIARY={drone:{n:'POSTDUIF3000',s:'Project F.L.A.P. — Prototype 01',d:
 let beastSeen={};try{(JSON.parse(localStorage.getItem('ups-bestiary')||'[]')).forEach(k=>beastSeen[k]=1)}catch{}
 function unlockBeast(k){if(!beastSeen[k]){beastSeen[k]=1;try{localStorage.setItem('ups-bestiary',JSON.stringify(Object.keys(beastSeen)))}catch{}}}
 function beastSprite(cv,k){let g=cv.getContext('2d');g.imageSmoothingEnabled=false;if(k==='sorteerbaas'){if(bossReady())g.drawImage(BOSS_IMG,0,0,192,144,2,10,60,45);return}let old=ctx;ctx=g;ctx.save();ctx.translate(32,34);let boss=k==='voorganger'||k==='overwachter';ctx.scale(boss?.3:1.05,boss?.3:1.05);try{enemy({x:0,y:0,r:46,type:boss?'boss':k==='p3000'||k==='retour'?'drone':k,hp:1,max:1,elite:k==='overwachter'?1:0,fast:k==='p3000'?1:0,retour:k==='retour'?1:0,phase:0,shoot:9,dive:0})}catch(e){}ctx.restore();ctx=old}
+function openHatseGuide(){
+ const list=$('#hatse-items');
+ list.replaceChildren();
+ for(const tier of ['common','uncommon','rare','epic']){
+  for(const u of UPGRADES.filter(item=>item.rarity===tier)){
+   const row=document.createElement('li');
+   row.className='r-'+tier;
+   const locked=u.raket && u.raket>raketMax;
+   const limit=u.id==='karton'?'1 actief':u.max+'×';
+   const info=locked?'Versla de baas van level '+(u.raket===3?5:10):
+     u.raket>2?'Vrijgespeeld · vereist raket '+(u.raket-1):'Vanaf de start';
+   row.innerHTML='<canvas width="48" height="48"></canvas><div><small>'+tier+' · '+limit+'</small><strong>'+u.name+'</strong><div>'+u.desc+'</div><small>'+info+'</small></div>';
+   upIcon(row.firstChild,u);
+   list.append(row);
+  }
+ }
+ $('#hatse-guide').showModal();
+ list.scrollTop=0;
+}
+$('#hatse-btn').onclick=openHatseGuide;
 function openBestiary(){let box=$('#bestiary-list');box.innerHTML='';let n=0;for(let k in BESTIARY)if(beastSeen[k])n++;
  $('#bestiary-count').textContent=n+' / '+Object.keys(BESTIARY).length+' geregistreerd';
  let i=0;for(let k in BESTIARY){let b=BESTIARY[k],seen=beastSeen[k],div=document.createElement('div');div.className='beast'+(seen?'':' locked');div.style.animationDelay=(i++*.07)+'s';
