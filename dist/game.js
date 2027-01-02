@@ -5,7 +5,7 @@ let ctx=pc.getContext('2d'),screen=c.getContext('2d');ctx.scale(1/PB,1/PB);ctx.i
 const rand=(a,b)=>a+Math.random()*(b-a),clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),hyp=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),sstep=(a,b,x)=>{let t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 const MAX_WAVE=10;
 let state='menu',score=0,wave=1,hull=100,high=0,wins=0,clock=0,elapsed=0,spawnTimer=0,fireTimer=0,invul=0,transition=0,shake=0,sound=true,audio,pressed=false,pointer=null,hovPt=null,reinforce=0,subwave=0,armed=false,bobTimer=null,droneTimer=0,l4phase=0,bhT=0,sayQ=null,dsort=null,l4u=0,l4head=null,bhS=null,bhX=500,bhY=380,bhR=24,mmets=[],mmT=.8,sbIntro=null,sbMusicOn=false,introBelt=0;
-let mods={},orbs=[],shield=0,shieldMax=0,choices=[],kartonHp=0;
+let mods={},orbs=[],shield=0,shieldMax=0,choices=[],kartonSchild=0;
 try{high=Number(localStorage.getItem('starfall-highscore'))||0;wins=Number(localStorage.getItem('starfall-wins'))||0;sound=localStorage.getItem('starfall-effects-v3')!=='off'}catch{}
 let hasMission=false;
 // Decode the embedded track in Web Audio after a real user gesture.
@@ -105,7 +105,7 @@ const UPGRADES=[
  {id:'pierce',tag:'FASE',name:'Fasekogels',desc:'Schoten doorboren +1 vijand',max:2,rarity:'common'},
  {id:'speed',tag:'MOTOR',name:'Ion-drijfwerk',desc:'+12% bewegingssnelheid',max:3,rarity:'common'},
  {id:'hull',tag:'HP',name:'Versterkte romp',desc:'+25 max HP en herstel 25',max:2,rarity:'common'},
-{id:'karton',tag:'HP',name:'Extra laag karton',desc:'+15 karton-HP — verdwijnt als het op is',max:1,rarity:'common'},
+{id:'karton',tag:'KARTONSCHILD',name:'Extra laag karton',desc:'Vangt 15 schade op. Laadt niet op.',max:1,rarity:'common'},
  {id:'shield',tag:'SCHILD',name:'Deflectorschild',desc:'Blokkeert 1 treffer per golf',max:2,rarity:'common'},
  {id:'orb',tag:'DRONE',name:'Orbitale drone',desc:'+1 drone die automatisch vuurt',max:3,rarity:'common'},
  {id:'magnet',tag:'MAGNEET',name:'Tractorveld',desc:'Pickups van grotere afstand aantrekken',max:2,rarity:'common'},
@@ -128,7 +128,13 @@ function upIcon(cv,u){const g=cv.getContext('2d');g.imageSmoothingEnabled=false;
  if(u.id==='score'){P(12,12,24,24,S);P(16,16,16,16,G);P(22,22,4,4,Y);for(let i=0;i<4;i++){P(14+i*6,6,3,6,Y);P(14+i*6,36,3,6,Y);P(6,14+i*6,6,3,Y);P(36,14+i*6,6,3,Y)}return}}
 const streams=()=>Math.min(4,mods.raket||1),fireInterval=()=>Math.max(.08,.3*(1-.16*(mods.rate||0))),shotDamage=()=>10+(mods.damage||0)*5,moveSpeed=()=>410*(1+.12*(mods.speed||0)),maxHull=()=>100+25*(mods.hull||0),magnetRange=()=>mods.magnet?90+70*mods.magnet:0;
 function rebuildOrbs(){orbs=Array.from({length:mods.orb||0},(_,i)=>({a:i*Math.PI*2/Math.max(1,mods.orb),fire:i*.5}))}
-function hud(){$('#score').textContent=String(score).padStart(6,'0');$('#wave').textContent=String(wave).padStart(2,'0')+(subwave>0?' · '+subwave+'/2':'');$('#lives').textContent=Math.max(0,Math.ceil(hull)+Math.ceil(kartonHp))+'/'+maxHull();if(shield>0)$('#lives').textContent+=' ◈';let hf=document.querySelector('#hpfill');if(hf)hf.style.width=clamp(hull/maxHull()*100,0,100)+'%';$('#power').textContent=String(Object.keys(mods).length).padStart(2,'0')}
+function hud(){$('#score').textContent=String(score).padStart(6,'0');$('#wave').textContent=String(wave).padStart(2,'0')+(subwave>0?' · '+subwave+'/2':'');$('#lives').textContent=Math.max(0,Math.ceil(hull))+'/'+maxHull();if(kartonSchild>0){
+ const badge=document.createElement('span');
+ badge.style.color='#48eafa';
+ badge.textContent=' 🛡︎ '+Math.ceil(kartonSchild);
+ badge.title='Tijdelijk kartonschild';
+ $('#lives').append(badge);
+}if(shield>0)$('#lives').append(' ◈');let hf=document.querySelector('#hpfill');if(hf)hf.style.width=clamp(hull/maxHull()*100,0,100)+'%';$('#power').textContent=String(Object.keys(mods).length).padStart(2,'0')}
 function loadout(){let el=$('#loadout');let pi=$('#pinfo');if(pi)pi.innerHTML='<div class="row"><i>KANON</i><em>LV'+streams()+'</em></div><div class="row"><i>DMG</i><em>'+shotDamage()+' / schot</em></div><div class="row"><i>TEMPO</i><em>'+fireInterval().toFixed(2)+'s</em></div>';el.innerHTML='<span class="r-common"><canvas class="mini" data-id="wpn" width="48" height="48"></canvas>BEZORGING LV'+streams()+'</span>'+Object.entries(mods).filter(([id,n])=>n>0&&id!=='score'&&id!=='stream'&&id!=='raket').map(([id,n])=>'<span class="r-'+upById(id).rarity+'"><canvas class="mini" data-id="'+id+'" width="48" height="48"></canvas>'+upById(id).tag+(n>1?' ×'+n:'')+'</span>').join('');
  el.querySelectorAll('.mini').forEach(cv=>{let id=cv.dataset.id;if(id==='wpn'){let g=cv.getContext('2d');g.imageSmoothingEnabled=false;let src=LAUNCH_CV[streams()-1]||LAUNCH1_CV,sc=Math.min(48/src.width,48/src.height);g.drawImage(src,(48-src.width*sc)/2,(48-src.height*sc)/2,src.width*sc,src.height*sc)}else upIcon(cv,upById(id))})}
 function showMenu(){
@@ -154,7 +160,7 @@ function overlay(mode){state=mode;syncMusic();$('#overlay').classList.remove('hi
  else if(mode==='over'){hasMission=false;$('#eyebrow').textContent='Signaal verloren';$('#heading').innerHTML='RUN<em>BEËINDIGD</em>';$('#desc').textContent='Score: '+score.toLocaleString('nl-NL')+' · Diepte '+wave+'/10 bereikt. De zwerm wacht op je volgende run.';$('#start').textContent='Nieuwe run'}
  else if(mode==='won'){hasMission=false;$('#eyebrow').textContent='De kliek is verslagen';$('#heading').innerHTML='RUN<em>VOLTOOID</em>';$('#desc').textContent='Alle 10 dieptes overwonnen · Score: '+score.toLocaleString('nl-NL');$('#start').textContent='Nieuwe run'}record()}
 function resumeMission(){state=sbIntro?'sbintro':'play';$('#overlay').classList.add('hidden');unlockEffects();syncMusic()}
-function newMission(){hasMission=true;score=0;wave=1;hull=100;mods={};introduced={};monsterIntro=null;reinforce=0;subwave=0;l4phase=0;bhT=0;sayQ=null;dsort=null;l4u=0;l4head=null;bhS=null;sbIntro=null;sbMusicOn=false;introBelt=0;armed=true;orbs=[];shield=0;shieldMax=0;kartonHp=0;p={x:500,y:620};shots=[];enemyShots=[];enemies=[];drops=[];particles=[];fireTimer=0;invul=0;elapsed=0;spawnTimer=1;transition=0;pointer=null;pressed=false;keys.clear();state='play';$('#overlay').classList.add('hidden');$('#upgrade').classList.add('hidden');unlockEffects();nextWave();hud();loadout();syncMusic()}
+function newMission(){hasMission=true;score=0;wave=1;hull=100;mods={};introduced={};monsterIntro=null;reinforce=0;subwave=0;l4phase=0;bhT=0;sayQ=null;dsort=null;l4u=0;l4head=null;bhS=null;sbIntro=null;sbMusicOn=false;introBelt=0;armed=true;orbs=[];shield=0;shieldMax=0;kartonSchild=0;p={x:500,y:620};shots=[];enemyShots=[];enemies=[];drops=[];particles=[];fireTimer=0;invul=0;elapsed=0;spawnTimer=1;transition=0;pointer=null;pressed=false;keys.clear();state='play';$('#overlay').classList.add('hidden');$('#upgrade').classList.add('hidden');unlockEffects();nextWave();hud();loadout();syncMusic()}
 function start(){if(state==='pause')resumeMission();else fadeToRun()}
 function pause(){if(state==='cine'&&cine){cine.paused=!cine.paused;return}if(state==='play'||state==='sbintro'){pressed=false;keys.clear();overlay('pause')}else if(state==='pause')resumeMission()}
 $('#start').onclick=start;$('#pause').onclick=pause;$('#menu').onclick=showMenu;$('#back-menu').onclick=showMenu;$('#new-mission').onclick=newMission;
@@ -210,7 +216,7 @@ function offerUpgrades(){let pool=UPGRADES.filter(u=>u.raket?(mods.raket||1)===u
  $('#upgrade').classList.remove('hidden');syncMusic()}
 function chooseUpgrade(i){let u=choices[i];if(!u)return;clearInterval(bobTimer);if(u.raket)mods.raket=u.raket;else mods[u.id]=(mods[u.id]||0)+1;
  if(u.id==='hull')hull=Math.min(maxHull(),hull+25);
- if(u.id==='karton')kartonHp=15;
+ if(u.id==='karton')kartonSchild=15;
  if(u.id==='shield')shieldMax=mods.shield;
  if(u.id==='orb')rebuildOrbs();
  if(u.id==='score')score+=600;
@@ -250,7 +256,25 @@ function sbUpdate(e,dt){
   e.dashCd-=dt;if(e.dashCd<=0&&!e.special){e.special='dash';e.warn=.6;beep(500,.2,'triangle',.04)}}
  e.face=e.painT>0?2:f<.3?3:(e.warn>0||e.windup>0||e.atk1<.45||e.atk2<.45)?1:0}
 function debris(x,y){let cols=['#a8622a','#8a5a30','#e8e0d0','#f5f0e6','#5a3418','#7a4520'];for(let i=0;i<22;i++)particles.push({x,y,vx:rand(-180,180),vy:rand(-200,70),life:rand(.4,.85),max:.85,color:cols[i%6],size:rand(2,5),streak:0});beep(70,.3,'square',.05)}
-function hitPlayer(dmg=10){if(invul>0)return;if(shield>0){shield--;invul=1.2;shake=6;burst(p.x,p.y,'#FFD700',26);beep(300,.2,'square',.05);hud();return}if(kartonHp>0){let k=Math.min(kartonHp,dmg);kartonHp-=k;dmg-=k;if(kartonHp<=0){burst(p.x,p.y,'#c89669',20);beep(150,.25,'triangle',.04)}}hull-=dmg;invul=2.2;shake=9;burst(p.x,p.y,'#ff6e8a',35);beep(95,.25,'sawtooth',.045);hud();if(hull<=0){high=Math.max(high,score);try{localStorage.setItem('starfall-highscore',high)}catch{}overlay('over')}}
+function hitPlayer(dmg=10){if(invul>0)return;if(shield>0){shield--;invul=1.2;shake=6;burst(p.x,p.y,'#FFD700',26);beep(300,.2,'square',.05);hud();return}
+ if(kartonSchild>0){
+  const absorbed=Math.min(kartonSchild,dmg);
+  kartonSchild-=absorbed;
+  dmg-=absorbed;
+  if(!kartonSchild){
+   delete mods.karton;
+   loadout();
+   burst(p.x,p.y,'#c89669',20);
+   beep(150,.25,'triangle',.04);
+  }
+  if(!dmg){
+   invul=2.2;shake=5;
+   burst(p.x,p.y,'#48eafa',14);
+   if(kartonSchild)beep(440,.12,'triangle',.04);
+   hud();return;
+  }
+ }
+ hull-=dmg;invul=2.2;shake=9;burst(p.x,p.y,'#ff6e8a',35);beep(95,.25,'sawtooth',.045);hud();if(hull<=0){high=Math.max(high,score);try{localStorage.setItem('starfall-highscore',high)}catch{}overlay('over')}}
 function update(dt){clock+=dt;const mt=wantedTrack();if(mt!==musicTrack)switchMusic(mt);for(let s of stars){s.y+=s.s*travelSpeed()*dt;if(s.y>H){s.y=0;s.x=rand(0,W)}}
  for(let a of particles){a.x+=a.vx*dt;a.y+=a.vy*dt;a.life-=dt;if(a.feather)a.x+=Math.sin(a.life*7)*42*dt}particles=particles.filter(a=>a.life>0);
  if(state==='cine'){updateCine(dt);return}
@@ -320,7 +344,13 @@ function ship(x,y,scale=1){ctx.save();ctx.translate(x,y);ctx.scale(scale*1.8,sca
  ctx.fillStyle='#2e1c0d';ctx.fillRect(7,20,22,51);
  ctx.strokeStyle='#ffb500';ctx.lineWidth=.7;ctx.strokeRect(7,20,22,51);
  ctx.strokeStyle='#4a2c15';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(7,40);ctx.lineTo(29,40);ctx.moveTo(7,58);ctx.lineTo(29,58);ctx.moveTo(7,68);ctx.lineTo(29,68);ctx.stroke();
- if(mods.karton&&kartonHp>0&&KARTON_IMG.complete&&KARTON_IMG.naturalWidth>0){ctx.imageSmoothingEnabled=false;ctx.drawImage(KARTON_IMG,0,0,36,80);ctx.imageSmoothingEnabled=true}
+ if(mods.karton&&kartonSchild>0&&KARTON_IMG.complete&&KARTON_IMG.naturalWidth>0){ctx.imageSmoothingEnabled=false;ctx.drawImage(KARTON_IMG,0,0,36,80);
+  ctx.save();
+  ctx.fillStyle='#063037';
+  ctx.fillRect(7,80,22,3);
+  ctx.fillStyle='#48eafa';
+  ctx.fillRect(8,81,20*kartonSchild/15,1);
+  ctx.restore();ctx.imageSmoothingEnabled=true}
  if(armed){let lv=streams(),cv=LAUNCH_CV[lv-1]||LAUNCH1_CV,w=[14,19,22,25][lv-1],h=w*cv.height/cv.width;
  ctx.imageSmoothingEnabled=false;ctx.drawImage(cv,18-w/2,40-h,w,h);ctx.imageSmoothingEnabled=true}
  ctx.drawImage(faceCv,7.7,44.5,20.6,23.2);
@@ -823,7 +853,7 @@ function updateCine(dt){if(cine.paused)return;cine.t+=dt;cine.sceneT+=dt;cine.fa
  if(sh.txt){let n=sh.txt.length,shown=Math.floor(cine.t*55);cine.blip-=dt;if(shown>0&&shown<=n&&cine.blip<=0){cine.blip=.06;beep(sh.who==='Boordcomputer'?rand(320,380):rand(150,200),.02,'square',.011)}
   if(shown>=n&&cine.t>=(sh.dur||n/55+1.3))cineStep()}
  else if(cine.t>=(sh.dur||1))cineStep()}
-function enterLevelCard(){score=0;wave=1;hull=100;mods={};orbs=[];shield=0;shieldMax=0;kartonHp=0;introduced={};monsterIntro=null;reinforce=0;subwave=0;p={x:500,y:620};shots=[];enemyShots=[];enemies=[];drops=[];particles=[];elapsed=0;invul=0;fireTimer=0;transition=0;banner='';cardT=3;state='levelcard';hud();loadout()}
+function enterLevelCard(){score=0;wave=1;hull=100;mods={};orbs=[];shield=0;shieldMax=0;kartonSchild=0;introduced={};monsterIntro=null;reinforce=0;subwave=0;p={x:500,y:620};shots=[];enemyShots=[];enemies=[];drops=[];particles=[];elapsed=0;invul=0;fireTimer=0;transition=0;banner='';cardT=3;state='levelcard';hud();loadout()}
 function runIntro(){startCine(STORY_SHOTS,showMenu)}
 function runStart(){startCine(START_SHOTS,()=>{markIntroSeen();enterLevelCard()});unlockEffects();playMusic()}
 function runBrief(){runStart()}
